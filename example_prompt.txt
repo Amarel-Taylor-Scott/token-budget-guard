@@ -1,0 +1,1 @@
+This is an example prompt that we want to check against our token budget. It contains several sentences with various punctuation marks and should give us a reasonable token estimate when processed by our budget guard tool.

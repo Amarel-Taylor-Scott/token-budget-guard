@@ -1,0 +1,5 @@
+{
+    "max_tokens": 50,
+    "price_per_1k": 0.02,
+    "compression_ratio": 0.75
+}
