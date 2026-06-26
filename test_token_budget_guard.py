@@ -92,7 +92,7 @@ class TestTokenBudgetGuard(unittest.TestCase):
             prompt_path = os.path.join(tmpdir, "prompt.txt")
             with open(prompt_path, 'w') as f:
                 f.write("This is a test prompt with several words")
-            
+
             # Create config file
             config_path = os.path.join(tmpdir, "config.json")
             config = {
@@ -102,14 +102,45 @@ class TestTokenBudgetGuard(unittest.TestCase):
             }
             with open(config_path, 'w') as f:
                 json.dump(config, f)
-            
+
             # Check budget
             _, result = check_budget(prompt_path, config_path)
-            
+
             # Verify cost calculation
             expected_tokens = result['estimated_tokens']
             expected_cost = (expected_tokens / 1000) * 0.03
             self.assertAlmostEqual(result['estimated_cost'], expected_cost, places=6)
+
+    def test_estimate_tokens_empty_and_whitespace(self):
+        """Empty or whitespace-only prompts should estimate 0 tokens."""
+        self.assertEqual(estimate_tokens(""), 0)
+        self.assertEqual(estimate_tokens("   "), 0)
+        self.assertEqual(estimate_tokens("\n\t  \n"), 0)
+
+    def test_estimate_tokens_negative_compression_clamped(self):
+        """Negative compression ratios are clamped to 0."""
+        self.assertEqual(estimate_tokens("one two three", compression_ratio=-0.5), 0)
+        self.assertEqual(estimate_tokens("one two three", compression_ratio=0.0), 0)
+
+    def test_check_budget_rejects_invalid_config(self):
+        """Invalid config values must raise ValueError."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prompt_path = os.path.join(tmpdir, "prompt.txt")
+            with open(prompt_path, 'w') as f:
+                f.write("hello world")
+
+            config_path = os.path.join(tmpdir, "config.json")
+
+            for bad_config in (
+                {"max_tokens": -10},
+                {"max_tokens": 10, "compression_ratio": -0.5},
+                {"max_tokens": 10, "price_per_1k": -0.02},
+                {"max_tokens": "lots"},
+            ):
+                with open(config_path, 'w') as f:
+                    json.dump(bad_config, f)
+                with self.assertRaises(ValueError):
+                    check_budget(prompt_path, config_path)
 
 
 if __name__ == '__main__':

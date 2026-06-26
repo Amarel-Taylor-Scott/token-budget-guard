@@ -9,13 +9,17 @@ from typing import Dict, Tuple
 def estimate_tokens(text: str, compression_ratio: float = 0.75) -> int:
     """
     Estimate token count using a simple heuristic.
-    
-    Splits text on whitespace and punctuation, then applies compression ratio.
+
+    Splits text on whitespace and punctuation, then applies a compression
+    ratio. The result is always a non-negative integer: an empty or
+    whitespace-only prompt yields ``0``, and a negative compression ratio
+    is clamped to ``0``.
     """
     # Split on whitespace and punctuation
     tokens = re.findall(r'\b\w+\b', text)
     raw_count = len(tokens)
-    return int(raw_count * compression_ratio)
+    ratio = max(0.0, compression_ratio)
+    return int(raw_count * ratio)
 
 
 def load_model_config(config_path: str) -> Dict:
@@ -40,15 +44,21 @@ def check_budget(prompt_path: str, config_path: str) -> Tuple[bool, Dict]:
     
     # Extract config values
     max_tokens = config['max_tokens']
+    if not isinstance(max_tokens, int) or max_tokens < 0:
+        raise ValueError("max_tokens must be a non-negative integer")
     price_per_1k = config.get('price_per_1k', 0.0)
+    if price_per_1k < 0:
+        raise ValueError("price_per_1k must be non-negative")
     compression_ratio = config.get('compression_ratio', 0.75)
-    
+    if not isinstance(compression_ratio, (int, float)) or compression_ratio < 0:
+        raise ValueError("compression_ratio must be a non-negative number")
+
     # Estimate tokens
     estimated_tokens = estimate_tokens(prompt_text, compression_ratio)
-    
+
     # Calculate cost
     estimated_cost = (estimated_tokens / 1000) * price_per_1k
-    
+
     # Check budget
     within_budget = estimated_tokens <= max_tokens
     
